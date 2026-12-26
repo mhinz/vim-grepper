@@ -1,0 +1,24 @@
+Before:
+  let saved_cwd = getcwd()
+  let repo = tempname()
+  call mkdir(repo, 'p')
+  execute 'lcd' fnameescape(repo)
+  call system('git init -q')
+  call writefile(['prefix needle'], 'sample.txt')
+  call system('git add -- sample.txt')
+  let w:testing = 1
+
+After:
+  execute 'lcd' fnameescape(saved_cwd)
+  call delete(repo, 'rf')
+
+Execute (Use Git match columns after searching with another tool):
+  let git_version = matchlist(system('git --version'), '\v (\d+)\.(\d+)')
+  let expected = git_version[1] > 2 || (git_version[1] == 2 && git_version[2] >= 19) ? 8 : 0
+  Grepper -noprompt -quickfix -noopen -nohighlight -tool grep -query needle
+  Grepper -noprompt -quickfix -noopen -nohighlight -tool git -query needle
+  AssertEqual [expected], map(getqflist(), 'v:val.col')
+
+Execute (Leave explicit Git search commands with their chosen flags):
+  Grepper -noprompt -quickfix -noopen -nohighlight -tool git -grepprg git grep -nGI -e needle
+  AssertEqual [0], map(getqflist(), 'v:val.col')
