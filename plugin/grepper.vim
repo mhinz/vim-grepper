@@ -139,8 +139,6 @@ endif
 let s:cmdline = ''
 let s:slash   = exists('+shellslash') && !&shellslash ? '\' : '/'
 
-let s:git_column_flag_checked = 0
-
 " Job handlers {{{1
 " s:on_stdout_nvim() {{{2
 function! s:on_stdout_nvim(_job_id, data, _event) dict abort
@@ -516,15 +514,26 @@ endfunction
 
 " s:git_add_column_flag() {{{2
 function! s:git_add_column_flag(flags) abort
-  if !empty(filter(copy(a:flags.tools), 'v:val == "git"'))
-        \ && a:flags.git.grepprg == 'git grep -nI'
+  if index(a:flags.tools, 'git') < 0
+    return
+  endif
+
+  let grepprg = a:flags.git.grepprg
+  if index(['git grep -nGI', 'git grep -nI'], grepprg) < 0
+    return
+  endif
+
+  if !exists('s:git_has_column_flag')
     let m = matchlist(system('git --version'), '\v \zs(\d+)\.(\d+)')
-    if !empty(m) && (m[1] > 2 || (m[1] == 2 && m[2] >= 19))
-      let a:flags.git.grepprg   = 'git grep -nI --column'  " for current invocation
-      let g:grepper.git.grepprg = 'git grep -nI --column'  " for subsequent invocations
+    let s:git_has_column_flag = !empty(m) && (m[1] > 2 || (m[1] == 2 && m[2] >= 19))
+  endif
+
+  if s:git_has_column_flag
+    let a:flags.git.grepprg .= ' --column'
+    if g:grepper.git.grepprg ==# grepprg
+      let g:grepper.git.grepprg = a:flags.git.grepprg
     endif
   endif
-  let s:git_column_flag_checked = 1
 endfunction
 
 " s:query2vimregexp() {{{2
@@ -775,9 +784,7 @@ function! s:start(flags) abort
     return
   endif
 
-  if !s:git_column_flag_checked
-    call s:git_add_column_flag(a:flags)
-  endif
+  call s:git_add_column_flag(a:flags)
 
   if s:process_flags(a:flags)
     return
